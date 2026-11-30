@@ -1,0 +1,1788 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AutomataLab - Interactive DFA Minimizer</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        darkBg: '#0f172a',
+                        cardBg: '#1e293b',
+                        borderBg: '#334155',
+                        neonBlue: '#38bdf8',
+                        neonTeal: '#2dd4bf',
+                        accentPink: '#f43f5e',
+                        accentGold: '#fbbf24'
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['Fira Code', 'monospace']
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0f172a;
+            color: #f8fafc;
+            user-select: none;
+        }
+
+        .grid-bg {
+            background-image: radial-gradient(rgba(56, 189, 248, 0.12) 1px, transparent 0);
+            background-size: 24px 24px;
+        }
+
+        .glass-panel {
+            background: rgba(30, 41, 59, 0.75);
+            backdrop-filter: blur(14px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        @keyframes activePulse {
+            0% { stroke-width: 3px; stroke-opacity: 1; }
+            50% { stroke-width: 7px; stroke-opacity: 0.5; }
+            100% { stroke-width: 3px; stroke-opacity: 1; }
+        }
+        .active-state-node {
+            animation: activePulse 1.5s infinite;
+        }
+
+        .dfa-node {
+            transition: transform 0.2s ease;
+        }
+        
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #475569;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between grid-bg text-slate-100 overflow-x-hidden">
+
+    <!-- Header / Navbar -->
+    <header class="sticky top-0 z-40 glass-panel border-b border-slate-700/60 px-4 lg:px-8 py-3 shadow-lg">
+        <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
+            <div class="flex items-center space-x-3 cursor-pointer" onclick="switchTab('home')">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-teal-500 to-cyan-600 flex items-center justify-center shadow-lg shadow-teal-500/20">
+                    <i data-lucide="shrink" class="w-6 h-6 text-white"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold tracking-wider bg-clip-text text-transparent bg-gradient-to-r from-teal-400 via-cyan-300 to-sky-300">AutomataLab</h1>
+                    <p class="text-xs text-slate-400 font-mono">DFA MINIMIZER & EQUIVALENCE visualizer</p>
+                </div>
+            </div>
+
+            <!-- Navigation Tabs -->
+            <nav class="flex items-center space-x-1 sm:space-x-2 bg-slate-900/90 p-1.5 rounded-xl border border-slate-700/80 text-xs sm:text-sm font-medium">
+                <button id="nav-home" onclick="switchTab('home')" class="nav-btn px-3 py-1.5 rounded-lg flex items-center space-x-1.5 transition-all duration-200 text-slate-400 hover:text-white">
+                    <i data-lucide="home" class="w-4 h-4"></i>
+                    <span>Home</span>
+                </button>
+                <button id="nav-editor" onclick="switchTab('editor')" class="nav-btn px-3 py-1.5 rounded-lg flex items-center space-x-1.5 transition-all duration-200 text-slate-400 hover:text-white">
+                    <i data-lucide="edit-3" class="w-4 h-4"></i>
+                    <span>DFA Builder</span>
+                </button>
+                <button id="nav-minimization" onclick="switchTab('minimization')" class="nav-btn px-3 py-1.5 rounded-lg flex items-center space-x-1.5 transition-all duration-200 text-slate-400 hover:text-white">
+                    <i data-lucide="git-commit" class="w-4 h-4"></i>
+                    <span>Minimization Stepper</span>
+                </button>
+                <button id="nav-testing" onclick="switchTab('testing')" class="nav-btn px-3 py-1.5 rounded-lg flex items-center space-x-1.5 transition-all duration-200 text-slate-400 hover:text-white">
+                    <i data-lucide="play-circle" class="w-4 h-4"></i>
+                    <span>Equivalence Test</span>
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-4 md:p-6 lg:p-8">
+
+        <!-- ================= PAGE 1: HOME PAGE ================= -->
+        <section id="page-home" class="space-y-12 animate-fade-in">
+            <!-- Hero Banner -->
+            <div class="relative overflow-hidden rounded-3xl glass-panel p-8 md:p-12 border border-slate-700/80 shadow-2xl">
+                <div class="absolute -right-20 -top-20 w-96 h-96 bg-teal-500/10 rounded-full blur-3xl pointer-events-none"></div>
+                <div class="absolute -left-20 -bottom-20 w-96 h-96 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none"></div>
+
+                <div class="max-w-3xl space-y-6 relative z-10">
+                    <div class="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-teal-950/80 border border-teal-500/30 text-teal-400 text-xs font-mono">
+                        <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                        <span>Hopcroft Partition & Table-Filling Algorithms</span>
+                    </div>
+                    <h1 class="text-4xl md:text-6xl font-extrabold tracking-tight text-white leading-tight">
+                        Optimize & Minimize <span class="bg-clip-text text-transparent bg-gradient-to-r from-teal-400 to-cyan-400">Deterministic Automata</span>
+                    </h1>
+                    <p class="text-slate-300 text-base md:text-lg leading-relaxed">
+                        Eliminate redundant and unreachable states from Deterministic Finite Automata (DFA). Explore step-by-step Partition Refinement, Myhill-Nerode Table Filling, and test exact language equivalence.
+                    </p>
+                    <div class="flex flex-wrap gap-4 pt-2">
+                        <button onclick="switchTab('editor')" class="px-6 py-3 rounded-xl bg-gradient-to-r from-teal-500 to-cyan-500 text-slate-950 font-bold hover:shadow-lg hover:shadow-teal-500/25 transition-all duration-200 flex items-center space-x-2">
+                            <span>Open DFA Builder</span>
+                            <i data-lucide="arrow-right" class="w-5 h-5"></i>
+                        </button>
+                        <button onclick="openModal('learn-modal')" class="px-6 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold border border-slate-700 transition-all duration-200 flex items-center space-x-2">
+                            <i data-lucide="book-open" class="w-5 h-5 text-teal-400"></i>
+                            <span>Minimization Theory</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Feature Cards Grid -->
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                <div class="glass-panel p-6 rounded-2xl border border-slate-800 hover:border-teal-500/50 transition-all duration-300 group">
+                    <div class="w-12 h-12 rounded-xl bg-teal-950/80 border border-teal-500/30 flex items-center justify-center text-teal-400 mb-4 group-hover:scale-110 transition-transform">
+                        <i data-lucide="unplug" class="w-6 h-6"></i>
+                    </div>
+                    <h3 class="text-lg font-bold text-white mb-2">Unreachable State Removal</h3>
+                    <p class="text-slate-400 text-sm leading-relaxed">
+                        Automatic BFS reachability graph traversal to isolate and strip non-reachable states from start configuration.
+                    </p>
+                </div>
+
+                <div class="glass-panel p-6 rounded-2xl border border-slate-800 hover:border-cyan-500/50 transition-all duration-300 group">
+                    <div class="w-12 h-12 rounded-xl bg-cyan-950/80 border border-cyan-500/30 flex items-center justify-center text-cyan-400 mb-4 group-hover:scale-110 transition-transform">
+                        <i data-lucide="grid" class="w-6 h-6"></i>
+                    </div>
+                    <h3 class="text-lg font-bold text-white mb-2">Myhill-Nerode Table</h3>
+                    <p class="text-slate-400 text-sm leading-relaxed">
+                        Visual triangular distinction matrix highlighting distinguishable state pairs $(p, q)$ across step iterations.
+                    </p>
+                </div>
+
+                <div class="glass-panel p-6 rounded-2xl border border-slate-800 hover:border-sky-500/50 transition-all duration-300 group">
+                    <div class="w-12 h-12 rounded-xl bg-sky-950/80 border border-sky-500/30 flex items-center justify-center text-sky-400 mb-4 group-hover:scale-110 transition-transform">
+                        <i data-lucide="git-commit" class="w-6 h-6"></i>
+                    </div>
+                    <h3 class="text-lg font-bold text-white mb-2">Partition Refinement</h3>
+                    <p class="text-slate-400 text-sm leading-relaxed">
+                        Hopcroft's equivalence partitioning ($P_0 \to P_1 \to \dots \to P_{final}$) step-by-step interactive stepper.
+                    </p>
+                </div>
+
+                <div class="glass-panel p-6 rounded-2xl border border-slate-800 hover:border-indigo-500/50 transition-all duration-300 group">
+                    <div class="w-12 h-12 rounded-xl bg-indigo-950/80 border border-indigo-500/30 flex items-center justify-center text-indigo-400 mb-4 group-hover:scale-110 transition-transform">
+                        <i data-lucide="check-circle-2" class="w-6 h-6"></i>
+                    </div>
+                    <h3 class="text-lg font-bold text-white mb-2">Dual Equivalence Test</h3>
+                    <p class="text-slate-400 text-sm leading-relaxed">
+                        Simultaneously run string simulations on both initial and minimal DFAs to visually verify identical behavior.
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= PAGE 2: AUTOMATA INPUT EDITOR ================= -->
+        <section id="page-editor" class="hidden space-y-6">
+            <!-- Top Controls Toolbar -->
+            <div class="glass-panel p-4 rounded-2xl flex flex-wrap items-center justify-between gap-4 border border-slate-800">
+                <div class="flex flex-wrap items-center gap-3">
+                    <div class="flex items-center space-x-2">
+                        <span class="text-slate-300 font-semibold text-xs sm:text-sm flex items-center space-x-1.5">
+                            <i data-lucide="type" class="w-4 h-4 text-teal-400"></i>
+                            <span>Alphabet Symbols:</span>
+                        </span>
+                        <input type="text" id="alphabet-input" value="0, 1" class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-xs sm:text-sm font-mono text-teal-300 focus:outline-none focus:border-teal-500 w-32" placeholder="e.g. 0,1" onchange="updateAlphabet()">
+                    </div>
+                    <span class="text-xs text-slate-500 font-mono hidden sm:inline">(Commas separated, e.g. 0,1 or a,b)</span>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2">
+                    <!-- Presets dropdown -->
+                    <select id="preset-select" onchange="loadPreset(this.value)" class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-xs sm:text-sm font-medium text-slate-200 focus:outline-none focus:border-teal-500 cursor-pointer">
+                        <option value="" disabled selected>Load Minimization Preset...</option>
+                        <option value="preset-5state">Standard 5-State Minimizable DFA</option>
+                        <option value="preset-unreachable">DFA with Unreachable States</option>
+                        <option value="preset-redundant">DFA with Multiple Equivalence Groups</option>
+                        <option value="preset-already-minimal">Already Minimal DFA</option>
+                    </select>
+
+                    <button onclick="exportJSON()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-xs font-semibold flex items-center space-x-1">
+                        <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                        <span>Export JSON</span>
+                    </button>
+
+                    <label class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-xs font-semibold flex items-center space-x-1 cursor-pointer">
+                        <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                        <span>Import JSON</span>
+                        <input type="file" id="import-json-file" accept=".json" class="hidden" onchange="importJSON(event)">
+                    </label>
+
+                    <button onclick="clearDFA()" class="px-3 py-1.5 rounded-lg bg-red-950/60 hover:bg-red-900 border border-red-800 text-red-300 text-xs font-medium flex items-center space-x-1 transition-all">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        <span>Clear</span>
+                    </button>
+                    
+                    <button onclick="switchTab('minimization')" class="px-4 py-1.5 rounded-lg bg-gradient-to-r from-teal-500 to-cyan-500 text-slate-950 text-xs sm:text-sm font-bold flex items-center space-x-1.5 hover:shadow-md hover:shadow-teal-500/20 transition-all">
+                        <span>Minimize DFA</span>
+                        <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Workspace Main Content -->
+            <div class="grid grid-cols-1 lg:grid-cols-4 gap-6">
+                <!-- SVG Canvas Builder (3 Cols) -->
+                <div class="lg:col-span-3 glass-panel rounded-2xl border border-slate-800 p-4 flex flex-col min-h-[520px]">
+                    <div class="flex flex-wrap items-center justify-between pb-3 mb-2 border-b border-slate-800 gap-2">
+                        <div class="flex items-center space-x-2">
+                            <span class="text-xs font-mono uppercase tracking-wider text-slate-400">Canvas Tool:</span>
+                            <div class="flex bg-slate-900 rounded-lg p-1 border border-slate-800">
+                                <button id="tool-select" onclick="setTool('select')" class="tool-btn px-2.5 py-1 rounded text-xs font-medium flex items-center space-x-1 bg-teal-950 text-teal-400 border border-teal-800">
+                                    <i data-lucide="mouse-pointer" class="w-3.5 h-3.5"></i>
+                                    <span>Select / Drag</span>
+                                </button>
+                                <button id="tool-add-node" onclick="setTool('add-node')" class="tool-btn px-2.5 py-1 rounded text-xs font-medium flex items-center space-x-1 text-slate-400 hover:text-white">
+                                    <i data-lucide="circle-plus" class="w-3.5 h-3.5"></i>
+                                    <span>Add State</span>
+                                </button>
+                                <button id="tool-add-edge" onclick="setTool('add-edge')" class="tool-btn px-2.5 py-1 rounded text-xs font-medium flex items-center space-x-1 text-slate-400 hover:text-white">
+                                    <i data-lucide="arrow-up-right" class="w-3.5 h-3.5"></i>
+                                    <span>Add Transition Edge</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="text-xs text-slate-400 font-mono flex items-center space-x-3">
+                            <span id="canvas-hint">Click state/edge to inspect or drag nodes to position.</span>
+                            <div id="dfa-validation-badge" class="hidden px-2 py-0.5 rounded text-[10px] font-bold"></div>
+                        </div>
+                    </div>
+
+                    <!-- Interactive Canvas Area -->
+                    <div class="relative flex-1 bg-slate-950/80 rounded-xl border border-slate-800/80 overflow-hidden cursor-crosshair min-h-[440px]" id="canvas-container">
+                        <svg id="dfa-svg" class="w-full h-full min-h-[440px] select-none">
+                            <defs>
+                                <marker id="arrow-dfa-svg" viewBox="0 0 10 10" refX="22" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                                    <path d="M 0 0 L 10 5 L 0 10 z" fill="#2dd4bf"/>
+                                </marker>
+                                <marker id="arrow-dfa-svg-selected" viewBox="0 0 10 10" refX="22" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                                    <path d="M 0 0 L 10 5 L 0 10 z" fill="#f43f5e"/>
+                                </marker>
+                            </defs>
+                            <g id="dfa-svg-edges"></g>
+                            <g id="dfa-svg-nodes"></g>
+                        </svg>
+                    </div>
+                </div>
+
+                <!-- Node Properties & Matrix Form (1 Col) -->
+                <div class="space-y-6">
+                    <!-- Selected State Inspector -->
+                    <div class="glass-panel rounded-2xl p-4 border border-slate-800 space-y-4">
+                        <h3 class="text-xs font-bold text-slate-200 uppercase tracking-wider font-mono flex items-center space-x-2 border-b border-slate-800 pb-2">
+                            <i data-lucide="sliders" class="w-4 h-4 text-teal-400"></i>
+                            <span>State Inspector</span>
+                        </h3>
+
+                        <div id="inspector-body" class="text-xs text-slate-400 space-y-3">
+                            <p class="italic text-slate-500">Click a state node on the canvas to configure properties.</p>
+                        </div>
+                    </div>
+
+                    <!-- Manual Transition Table Inputs -->
+                    <div class="glass-panel rounded-2xl p-4 border border-slate-800 space-y-3">
+                        <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+                            <h3 class="text-xs font-bold text-slate-200 uppercase tracking-wider font-mono flex items-center space-x-2">
+                                <i data-lucide="table" class="w-4 h-4 text-cyan-400"></i>
+                                <span>Transition Matrix</span>
+                            </h3>
+                        </div>
+                        <div class="overflow-x-auto max-h-64 overflow-y-auto">
+                            <table class="w-full text-xs text-left font-mono" id="editor-matrix-table">
+                                <thead class="text-slate-400 bg-slate-900 border-b border-slate-800 sticky top-0">
+                                    <tr id="matrix-head-tr">
+                                        <!-- Dynamic Header -->
+                                    </tr>
+                                </thead>
+                                <tbody id="matrix-body-tr" class="divide-y divide-slate-800/60">
+                                    <!-- Dynamic Matrix Rows -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= PAGE 3: MINIMIZATION WORKSPACE ================= -->
+        <section id="page-minimization" class="hidden space-y-6">
+            <!-- Stepper Controls Header -->
+            <div class="glass-panel p-4 rounded-2xl border border-slate-800 flex flex-wrap items-center justify-between gap-4">
+                <div class="flex items-center space-x-3">
+                    <div class="p-2.5 bg-teal-950 border border-teal-800 text-teal-400 rounded-xl">
+                        <i data-lucide="git-commit" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-base font-bold text-white">Step-by-Step DFA Minimization</h2>
+                        <p id="step-description" class="text-xs text-teal-400 font-mono">Step 0: Initialized state graph & partitions.</p>
+                    </div>
+                </div>
+
+                <div class="flex items-center space-x-2">
+                    <button id="btn-prev-step" onclick="prevMinimizationStep()" disabled class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 border border-slate-700 text-xs font-semibold text-slate-200 flex items-center space-x-1">
+                        <i data-lucide="chevron-left" class="w-4 h-4"></i>
+                        <span>Prev</span>
+                    </button>
+                    <button id="btn-next-step" onclick="nextMinimizationStep()" class="px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-500 border border-teal-400 text-xs font-bold text-slate-950 flex items-center space-x-1 shadow-md shadow-teal-500/20">
+                        <span>Next Step</span>
+                        <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                    </button>
+                    <button id="btn-play-step" onclick="togglePlayMinimization()" class="px-3 py-1.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 border border-cyan-400 text-xs font-bold text-slate-950 flex items-center space-x-1">
+                        <i id="play-icon" data-lucide="play" class="w-4 h-4"></i>
+                        <span id="play-text">Auto Play</span>
+                    </button>
+                    <button onclick="resetMinimization()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-300">
+                        Reset
+                    </button>
+                </div>
+            </div>
+
+            <!-- Dual View Graphs -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- Original DFA Canvas -->
+                <div class="glass-panel rounded-2xl border border-slate-800 p-4 flex flex-col h-[420px]">
+                    <div class="flex items-center justify-between pb-2 mb-2 border-b border-slate-800">
+                        <h3 class="text-xs font-bold text-slate-300 font-mono uppercase tracking-wider flex items-center space-x-2">
+                            <span class="w-2.5 h-2.5 rounded-full bg-cyan-400 inline-block"></span>
+                            <span>Input Original DFA Graph</span>
+                        </h3>
+                        <span class="text-xs text-slate-500 font-mono" id="unreachable-status-info">Reachable States Checked</span>
+                    </div>
+                    <div class="flex-1 bg-slate-950/80 rounded-xl overflow-hidden relative">
+                        <svg id="minimization-orig-svg" class="w-full h-full select-none"></svg>
+                    </div>
+                </div>
+
+                <!-- Minimal DFA Canvas -->
+                <div class="glass-panel rounded-2xl border border-slate-800 p-4 flex flex-col h-[420px]">
+                    <div class="flex items-center justify-between pb-2 mb-2 border-b border-slate-800">
+                        <h3 class="text-xs font-bold text-teal-300 font-mono uppercase tracking-wider flex items-center space-x-2">
+                            <span class="w-2.5 h-2.5 rounded-full bg-teal-400 inline-block"></span>
+                            <span>Minimal DFA Graph</span>
+                        </h3>
+                        <div class="flex items-center space-x-3">
+                            <button onclick="redistributeMinimalLayout()" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 px-2 py-1 rounded border border-slate-700 flex items-center space-x-1">
+                                <i data-lucide="layout-grid" class="w-3 h-3"></i>
+                                <span>Rearrange</span>
+                            </button>
+                            <button onclick="downloadMinimalSVG()" class="text-xs text-slate-400 hover:text-teal-400 flex items-center space-x-1">
+                                <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                                <span>Export SVG</span>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="flex-1 bg-slate-950/80 rounded-xl overflow-hidden relative">
+                        <svg id="minimization-min-svg" class="w-full h-full select-none"></svg>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Algorithm Details: Table Filling & Partition Refinement -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- Partition Equivalence Sets Panel -->
+                <div class="glass-panel rounded-2xl border border-slate-800 p-5 space-y-4">
+                    <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                        <h3 class="text-xs font-bold text-white font-mono uppercase tracking-wider flex items-center space-x-2">
+                            <i data-lucide="layers" class="w-4 h-4 text-teal-400"></i>
+                            <span>Partition Refinement Groups ($P_k$)</span>
+                        </h3>
+                    </div>
+                    <div id="partition-history-container" class="space-y-2 font-mono text-xs max-h-72 overflow-y-auto">
+                        <!-- Populated dynamically -->
+                    </div>
+                </div>
+
+                <!-- Myhill-Nerode Table Filling Matrix -->
+                <div class="glass-panel rounded-2xl border border-slate-800 p-5 space-y-4">
+                    <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                        <h3 class="text-xs font-bold text-white font-mono uppercase tracking-wider flex items-center space-x-2">
+                            <i data-lucide="grid" class="w-4 h-4 text-cyan-400"></i>
+                            <span>Myhill-Nerode Table Filling Grid</span>
+                        </h3>
+                        <span class="text-xs font-mono text-slate-400">X = Distinguishable Pair</span>
+                    </div>
+                    <div class="overflow-x-auto max-h-72 overflow-y-auto">
+                        <table class="w-full text-xs font-mono border-collapse" id="table-filling-matrix">
+                            <!-- Populated dynamically -->
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Minimal Transition Table -->
+            <div class="glass-panel rounded-2xl border border-slate-800 p-5 space-y-4">
+                <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                    <h3 class="text-sm font-bold text-white font-mono flex items-center space-x-2">
+                        <i data-lucide="table" class="w-4 h-4 text-teal-400"></i>
+                        <span>Computed Minimal DFA Transition Table</span>
+                    </h3>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-xs text-left font-mono" id="min-dfa-table">
+                        <thead class="text-xs uppercase bg-slate-900/90 text-slate-400 border-b border-slate-800">
+                            <tr id="min-dfa-table-head">
+                                <th class="p-3">Minimal State</th>
+                                <th class="p-3">Merged Original Group</th>
+                                <!-- Symbol headers -->
+                            </tr>
+                        </thead>
+                        <tbody id="min-dfa-table-body" class="divide-y divide-slate-800/60">
+                            <!-- Populated dynamically -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= PAGE 4: EQUIVALENCE & STRING TESTING ================= -->
+        <section id="page-testing" class="hidden space-y-6">
+            <!-- Testing Control Panel -->
+            <div class="glass-panel p-5 rounded-2xl border border-slate-800 space-y-4">
+                <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
+                    <div class="flex-1 flex items-center space-x-3">
+                        <label class="text-xs font-bold uppercase tracking-wider text-slate-200 font-mono whitespace-nowrap">Input String:</label>
+                        <input type="text" id="test-string-input" value="10101" class="bg-slate-900 border border-slate-700 rounded-xl px-4 py-2 text-sm font-mono text-teal-300 focus:outline-none focus:border-teal-500 w-full max-w-xs" placeholder="e.g. 10101 or ab">
+                        <button onclick="initializeTestRun()" class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 font-bold text-slate-950 text-xs uppercase tracking-wider flex items-center space-x-1.5 transition-all">
+                            <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                            <span>Load Test</span>
+                        </button>
+                    </div>
+
+                    <div class="flex items-center space-x-2">
+                        <button onclick="stepTest(-1)" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold">
+                            <i data-lucide="skip-back" class="w-4 h-4"></i>
+                        </button>
+                        <button id="btn-play-test" onclick="toggleTestPlay()" class="px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs flex items-center space-x-1">
+                            <i id="test-play-icon" data-lucide="play" class="w-4 h-4"></i>
+                            <span id="test-play-text">Play Animation</span>
+                        </button>
+                        <button onclick="stepTest(1)" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold">
+                            <i data-lucide="skip-forward" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Animated Character Pointer Display -->
+                <div class="flex items-center justify-center p-4 bg-slate-950/80 rounded-xl border border-slate-800 space-x-2 min-h-[70px]" id="string-pointer-display">
+                    <!-- Populated dynamically -->
+                </div>
+            </div>
+
+            <!-- Execution Status & Dual Visualization -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- Original DFA Execution Trace -->
+                <div class="glass-panel rounded-2xl border border-slate-800 p-4 space-y-3">
+                    <div class="flex items-center justify-between pb-2 border-b border-slate-800">
+                        <h3 class="text-xs font-bold text-cyan-400 font-mono uppercase tracking-wider flex items-center space-x-2">
+                            <span>Original DFA Execution Path</span>
+                        </h3>
+                        <div id="orig-test-badge" class="px-2.5 py-0.5 rounded-full text-xs font-bold font-mono bg-slate-800 text-slate-400">
+                            PENDING
+                        </div>
+                    </div>
+                    <div class="text-xs font-mono text-slate-300 flex items-center space-x-2">
+                        <span class="text-slate-500">Active Original State:</span>
+                        <span id="orig-current-state-text" class="text-cyan-300 font-bold">-</span>
+                    </div>
+                    <div class="h-80 bg-slate-950/80 rounded-xl overflow-hidden relative">
+                        <svg id="testing-orig-svg" class="w-full h-full select-none"></svg>
+                    </div>
+                </div>
+
+                <!-- Minimal DFA Execution Trace -->
+                <div class="glass-panel rounded-2xl border border-slate-800 p-4 space-y-3">
+                    <div class="flex items-center justify-between pb-2 border-b border-slate-800">
+                        <h3 class="text-xs font-bold text-teal-400 font-mono uppercase tracking-wider flex items-center space-x-2">
+                            <span>Minimal DFA Execution Path</span>
+                        </h3>
+                        <div id="min-test-badge" class="px-2.5 py-0.5 rounded-full text-xs font-bold font-mono bg-slate-800 text-slate-400">
+                            PENDING
+                        </div>
+                    </div>
+                    <div class="text-xs font-mono text-slate-300 flex items-center space-x-2">
+                        <span class="text-slate-500">Active Minimal State:</span>
+                        <span id="min-current-state-text" class="text-teal-300 font-bold">-</span>
+                    </div>
+                    <div class="h-80 bg-slate-950/80 rounded-xl overflow-hidden relative">
+                        <svg id="testing-min-svg" class="w-full h-full select-none"></svg>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Modal: Learn Automata Theory -->
+    <div id="learn-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md hidden">
+        <div class="glass-panel w-full max-w-2xl rounded-2xl border border-slate-700 p-6 space-y-6 max-h-[85vh] overflow-y-auto">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                <h2 class="text-xl font-bold text-white flex items-center space-x-2">
+                    <i data-lucide="book-open" class="w-6 h-6 text-teal-400"></i>
+                    <span>DFA Minimization Algorithms</span>
+                </h2>
+                <button onclick="closeModal('learn-modal')" class="text-slate-400 hover:text-white p-1 rounded-lg">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="space-y-4 text-sm text-slate-300 leading-relaxed font-sans">
+                <div>
+                    <h3 class="font-bold text-teal-400 font-mono text-base mb-1">1. Unreachable State Removal</h3>
+                    <p>Before equivalence partitioning, any states unreachable from the start state $q_0$ are removed using standard Breadth-First Search (BFS) graph traversal.</p>
+                </div>
+
+                <div>
+                    <h3 class="font-bold text-cyan-400 font-mono text-base mb-1">2. Hopcroft's Partition Refinement Algorithm</h3>
+                    <p>States are partitioned into equivalence sets. The initial partition $P_0 = \{F, Q \setminus F\}$ splits accepting states from non-accepting states. Groups are refined until for every symbol $a$, all states in a subgroup transition to states in the same target partition.</p>
+                </div>
+
+                <div>
+                    <h3 class="font-bold text-sky-400 font-mono text-base mb-1">3. Table Filling (Myhill-Nerode Theorem)</h3>
+                    <p>Constructs a triangular grid for all state pairs $(p, q)$. Mark pair $(p, q)$ if one is accepting and the other is not. Iteratively mark pair $(p, q)$ if $\delta(p, a)$ and $\delta(q, a)$ are already marked for any symbol $a$. Unmarked pairs are equivalent and merged.</p>
+                </div>
+            </div>
+
+            <div class="pt-2 border-t border-slate-800 flex justify-end">
+                <button onclick="closeModal('learn-modal')" class="px-5 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 font-bold text-slate-950 text-sm">
+                    Got It!
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Transition Prompt -->
+    <div id="transition-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md hidden">
+        <div class="glass-panel w-full max-w-sm rounded-2xl border border-slate-700 p-5 space-y-4">
+            <h3 class="text-sm font-bold text-slate-100 font-mono border-b border-slate-800 pb-2">Add Transition Edge</h3>
+            <p id="transition-prompt-text" class="text-xs text-slate-300 font-mono"></p>
+            <div>
+                <label class="block text-xs text-slate-400 mb-1">Transition Symbol:</label>
+                <input type="text" id="transition-symbol-input" value="0" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-teal-300 font-mono text-sm focus:outline-none focus:border-teal-500">
+            </div>
+            <div class="flex justify-end space-x-2 pt-2">
+                <button onclick="closeModal('transition-modal')" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-300">Cancel</button>
+                <button onclick="confirmAddTransition()" class="px-4 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-500 text-xs font-bold text-slate-950">Add Edge</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="glass-panel border-t border-slate-800/80 py-4 px-6 text-center text-xs text-slate-500 font-mono mt-8">
+        AutomataLab &copy; Interactive Theoretical Computer Science Engine
+    </footer>
+
+    <!-- Application Engine Script -->
+    <script>
+        // ================= GLOBAL STATE =================
+        let dfa = {
+            alphabet: ['0', '1'],
+            states: [
+                { id: 'q0', name: 'q0', x: 100, y: 150, isStart: true, isFinal: false },
+                { id: 'q1', name: 'q1', x: 250, y: 90, isStart: false, isFinal: false },
+                { id: 'q2', name: 'q2', x: 250, y: 220, isStart: false, isFinal: true },
+                { id: 'q3', name: 'q3', x: 400, y: 90, isStart: false, isFinal: false },
+                { id: 'q4', name: 'q4', x: 400, y: 220, isStart: false, isFinal: true }
+            ],
+            transitions: [
+                { from: 'q0', to: 'q1', symbol: '0' },
+                { from: 'q0', to: 'q2', symbol: '1' },
+                { from: 'q1', to: 'q1', symbol: '0' },
+                { from: 'q1', to: 'q3', symbol: '1' },
+                { from: 'q2', to: 'q1', symbol: '0' },
+                { from: 'q2', to: 'q4', symbol: '1' },
+                { from: 'q3', to: 'q1', symbol: '0' },
+                { from: 'q3', to: 'q4', symbol: '1' },
+                { from: 'q4', to: 'q1', symbol: '0' },
+                { from: 'q4', to: 'q4', symbol: '1' }
+            ]
+        };
+
+        let minDfa = {
+            states: [],
+            transitions: [],
+            alphabet: []
+        };
+
+        let minimizationSteps = [];
+        let currentMinimizationStepIdx = 0;
+        let minimizationPlayInterval = null;
+
+        let currentTool = 'select';
+        let selectedNodeId = null;
+        let selectedEdgeKey = null;
+        let edgeSourceNodeId = null;
+        let isDraggingNode = false;
+        let dragOffset = { x: 0, y: 0 };
+        let pendingEdgePair = null;
+
+        // String testing state
+        let testString = "10101";
+        let testStepIdx = 0;
+        let testSteps = [];
+        let testPlayInterval = null;
+
+        // ================= INITIALIZATION =================
+        window.onload = function() {
+            lucide.createIcons();
+            initCanvasEvents();
+            renderDFA();
+            updateMatrixTable();
+            validateDFA();
+            computeMinimization();
+        };
+
+        // ================= NAVIGATION =================
+        function switchTab(tabId) {
+            ['home', 'editor', 'minimization', 'testing'].forEach(id => {
+                const page = document.getElementById(`page-${id}`);
+                const nav = document.getElementById(`nav-${id}`);
+                if (id === tabId) {
+                    page.classList.remove('hidden');
+                    nav.classList.add('bg-teal-950', 'text-teal-400', 'border', 'border-teal-800');
+                    nav.classList.remove('text-slate-400');
+                } else {
+                    page.classList.add('hidden');
+                    nav.classList.remove('bg-teal-950', 'text-teal-400', 'border', 'border-teal-800');
+                    nav.classList.add('text-slate-400');
+                }
+            });
+
+            if (tabId === 'minimization') {
+                computeMinimization();
+                renderMinimizationView();
+            } else if (tabId === 'testing') {
+                computeMinimization();
+                initializeTestRun();
+            }
+        }
+
+        function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
+        function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+
+        // ================= PRESETS & JSON IMPORT/EXPORT =================
+        function loadPreset(presetKey) {
+            if (presetKey === 'preset-5state') {
+                dfa = {
+                    alphabet: ['0', '1'],
+                    states: [
+                        { id: 'q0', name: 'q0', x: 100, y: 150, isStart: true, isFinal: false },
+                        { id: 'q1', name: 'q1', x: 250, y: 90, isStart: false, isFinal: false },
+                        { id: 'q2', name: 'q2', x: 250, y: 220, isStart: false, isFinal: true },
+                        { id: 'q3', name: 'q3', x: 400, y: 90, isStart: false, isFinal: false },
+                        { id: 'q4', name: 'q4', x: 400, y: 220, isStart: false, isFinal: true }
+                    ],
+                    transitions: [
+                        { from: 'q0', to: 'q1', symbol: '0' },
+                        { from: 'q0', to: 'q2', symbol: '1' },
+                        { from: 'q1', to: 'q1', symbol: '0' },
+                        { from: 'q1', to: 'q3', symbol: '1' },
+                        { from: 'q2', to: 'q1', symbol: '0' },
+                        { from: 'q2', to: 'q4', symbol: '1' },
+                        { from: 'q3', to: 'q1', symbol: '0' },
+                        { from: 'q3', to: 'q4', symbol: '1' },
+                        { from: 'q4', to: 'q1', symbol: '0' },
+                        { from: 'q4', to: 'q4', symbol: '1' }
+                    ]
+                };
+            } else if (presetKey === 'preset-unreachable') {
+                dfa = {
+                    alphabet: ['a', 'b'],
+                    states: [
+                        { id: 'q0', name: 'q0', x: 100, y: 180, isStart: true, isFinal: false },
+                        { id: 'q1', name: 'q1', x: 260, y: 180, isStart: false, isFinal: true },
+                        { id: 'q2', name: 'q2', x: 420, y: 100, isStart: false, isFinal: false },
+                        { id: 'q3', name: 'q3', x: 420, y: 260, isStart: false, isFinal: true }
+                    ],
+                    transitions: [
+                        { from: 'q0', to: 'q1', symbol: 'a' },
+                        { from: 'q0', to: 'q0', symbol: 'b' },
+                        { from: 'q1', to: 'q1', symbol: 'a' },
+                        { from: 'q1', to: 'q0', symbol: 'b' },
+                        { from: 'q2', to: 'q3', symbol: 'a' },
+                        { from: 'q2', to: 'q0', symbol: 'b' },
+                        { from: 'q3', to: 'q2', symbol: 'a' },
+                        { from: 'q3', to: 'q1', symbol: 'b' }
+                    ]
+                };
+            } else if (presetKey === 'preset-redundant') {
+                dfa = {
+                    alphabet: ['0', '1'],
+                    states: [
+                        { id: 'A', name: 'A', x: 80, y: 180, isStart: true, isFinal: false },
+                        { id: 'B', name: 'B', x: 200, y: 100, isStart: false, isFinal: false },
+                        { id: 'C', name: 'C', x: 200, y: 260, isStart: false, isFinal: true },
+                        { id: 'D', name: 'D', x: 340, y: 100, isStart: false, isFinal: false },
+                        { id: 'E', name: 'E', x: 340, y: 260, isStart: false, isFinal: true },
+                        { id: 'F', name: 'F', x: 460, y: 180, isStart: false, isFinal: false }
+                    ],
+                    transitions: [
+                        { from: 'A', to: 'B', symbol: '0' }, { from: 'A', to: 'C', symbol: '1' },
+                        { from: 'B', to: 'A', symbol: '0' }, { from: 'B', to: 'D', symbol: '1' },
+                        { from: 'C', to: 'E', symbol: '0' }, { from: 'C', to: 'F', symbol: '1' },
+                        { from: 'D', to: 'C', symbol: '0' }, { from: 'D', to: 'F', symbol: '1' },
+                        { from: 'E', to: 'E', symbol: '0' }, { from: 'E', to: 'F', symbol: '1' },
+                        { from: 'F', to: 'F', symbol: '0' }, { from: 'F', to: 'F', symbol: '1' }
+                    ]
+                };
+            } else if (presetKey === 'preset-already-minimal') {
+                dfa = {
+                    alphabet: ['a', 'b'],
+                    states: [
+                        { id: 'q0', name: 'q0', x: 120, y: 180, isStart: true, isFinal: false },
+                        { id: 'q1', name: 'q1', x: 280, y: 180, isStart: false, isFinal: true }
+                    ],
+                    transitions: [
+                        { from: 'q0', to: 'q1', symbol: 'a' },
+                        { from: 'q0', to: 'q0', symbol: 'b' },
+                        { from: 'q1', to: 'q1', symbol: 'a' },
+                        { from: 'q1', to: 'q0', symbol: 'b' }
+                    ]
+                };
+            }
+
+            document.getElementById('alphabet-input').value = dfa.alphabet.join(', ');
+            selectedNodeId = null;
+            selectedEdgeKey = null;
+            renderDFA();
+            updateMatrixTable();
+            validateDFA();
+            computeMinimization();
+        }
+
+        function exportJSON() {
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(dfa, null, 2));
+            const downloadAnchor = document.createElement('a');
+            downloadAnchor.setAttribute("href", dataStr);
+            downloadAnchor.setAttribute("download", "automatalab_dfa.json");
+            document.body.appendChild(downloadAnchor);
+            downloadAnchor.click();
+            downloadAnchor.remove();
+        }
+
+        function importJSON(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const imported = JSON.parse(e.target.result);
+                    if (imported.states && imported.transitions && imported.alphabet) {
+                        dfa = imported;
+                        document.getElementById('alphabet-input').value = dfa.alphabet.join(', ');
+                        renderDFA();
+                        updateMatrixTable();
+                        validateDFA();
+                        computeMinimization();
+                    } else {
+                        alert("Invalid Automata JSON schema.");
+                    }
+                } catch (err) {
+                    alert("Failed to parse JSON file.");
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function clearDFA() {
+            dfa.states = [];
+            dfa.transitions = [];
+            selectedNodeId = null;
+            selectedEdgeKey = null;
+            renderInspector();
+            renderDFA();
+            updateMatrixTable();
+            validateDFA();
+            computeMinimization();
+        }
+
+        function validateDFA() {
+            const badge = document.getElementById('dfa-validation-badge');
+            const hasStart = dfa.states.some(s => s.isStart);
+            if (!hasStart && dfa.states.length > 0) {
+                badge.className = "px-2 py-0.5 rounded text-[10px] font-bold bg-amber-950 text-amber-400 border border-amber-800";
+                badge.innerText = "Warning: No Start State";
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+        }
+
+        // ================= CANVAS BUILDER LOGIC =================
+        function setTool(tool) {
+            currentTool = tool;
+            ['select', 'add-node', 'add-edge'].forEach(t => {
+                const btn = document.getElementById(`tool-${t}`);
+                if (t === tool) {
+                    btn.className = "tool-btn px-2.5 py-1 rounded text-xs font-medium flex items-center space-x-1 bg-teal-950 text-teal-400 border border-teal-800";
+                } else {
+                    btn.className = "tool-btn px-2.5 py-1 rounded text-xs font-medium flex items-center space-x-1 text-slate-400 hover:text-white";
+                }
+            });
+
+            const hintMap = {
+                'select': "Click state node or edge to inspect/edit. Drag nodes to reposition.",
+                'add-node': "Click anywhere on the blank canvas area to create a new state.",
+                'add-edge': "Click source state, then click target state to create a transition edge."
+            };
+            document.getElementById('canvas-hint').innerText = hintMap[tool];
+            edgeSourceNodeId = null;
+        }
+
+        function updateAlphabet() {
+            const raw = document.getElementById('alphabet-input').value;
+            const parsed = raw.split(',').map(s => s.trim()).filter(s => s);
+            dfa.alphabet = Array.from(new Set(parsed));
+            updateMatrixTable();
+            computeMinimization();
+        }
+
+        function initCanvasEvents() {
+            const svg = document.getElementById('dfa-svg');
+            
+            svg.addEventListener('mousedown', (e) => {
+                if (e.target !== svg && e.target.id !== 'dfa-svg-edges' && e.target.id !== 'canvas-container') return;
+
+                const rect = svg.getBoundingClientRect();
+                const x = Math.round(e.clientX - rect.left);
+                const y = Math.round(e.clientY - rect.top);
+
+                if (currentTool === 'add-node') {
+                    let newNum = dfa.states.length;
+                    while (dfa.states.some(s => s.id === 'q' + newNum)) {
+                        newNum++;
+                    }
+                    const newId = 'q' + newNum;
+                    const isFirst = dfa.states.length === 0;
+                    dfa.states.push({ id: newId, name: newId, x, y, isStart: isFirst, isFinal: false });
+                    renderDFA();
+                    updateMatrixTable();
+                    validateDFA();
+                    computeMinimization();
+                } else if (currentTool === 'select') {
+                    selectedNodeId = null;
+                    selectedEdgeKey = null;
+                    renderInspector();
+                    renderDFA();
+                }
+            });
+
+            svg.addEventListener('mousemove', (e) => {
+                if (isDraggingNode && selectedNodeId && currentTool === 'select') {
+                    const rect = svg.getBoundingClientRect();
+                    const state = dfa.states.find(s => s.id === selectedNodeId);
+                    if (state) {
+                        state.x = Math.max(30, Math.min(rect.width - 30, Math.round(e.clientX - rect.left - dragOffset.x)));
+                        state.y = Math.max(30, Math.min(rect.height - 30, Math.round(e.clientY - rect.top - dragOffset.y)));
+                        renderDFA();
+                    }
+                }
+            });
+
+            svg.addEventListener('mouseup', () => { isDraggingNode = false; });
+        }
+
+        function promptAddTransition(fromId, toId) {
+            pendingEdgePair = { from: fromId, to: toId };
+            document.getElementById('transition-prompt-text').innerText = `Transition: ${fromId} → ${toId}`;
+            document.getElementById('transition-symbol-input').value = dfa.alphabet[0] || '0';
+            openModal('transition-modal');
+        }
+
+        function confirmAddTransition() {
+            if (!pendingEdgePair) return;
+            const symbol = document.getElementById('transition-symbol-input').value.trim();
+            if (symbol) {
+                // For DFA, remove existing transition for same from + symbol
+                dfa.transitions = dfa.transitions.filter(t => !(t.from === pendingEdgePair.from && t.symbol === symbol));
+                dfa.transitions.push({ from: pendingEdgePair.from, to: pendingEdgePair.to, symbol });
+            }
+            closeModal('transition-modal');
+            pendingEdgePair = null;
+
+            renderDFA();
+            updateMatrixTable();
+            computeMinimization();
+        }
+
+        function renderDFA() {
+            renderStaticDFA('dfa-svg', dfa.states, dfa.transitions, null, true);
+        }
+
+        function renderStaticDFA(svgId, statesArr, transitionsArr, activeStateId = null, isInteractive = false, unreachableIds = []) {
+            const svg = document.getElementById(svgId);
+            if (!svg) return;
+
+            let edgesGroup = svg.querySelector(`#${svgId}-edges`);
+            let nodesGroup = svg.querySelector(`#${svgId}-nodes`);
+
+            if (!edgesGroup || !nodesGroup) {
+                svg.innerHTML = `
+                    <defs>
+                        <marker id="arrow-${svgId}" viewBox="0 0 10 10" refX="22" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                            <path d="M 0 0 L 10 5 L 0 10 z" fill="#2dd4bf"/>
+                        </marker>
+                        <marker id="arrow-${svgId}-selected" viewBox="0 0 10 10" refX="22" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                            <path d="M 0 0 L 10 5 L 0 10 z" fill="#f43f5e"/>
+                        </marker>
+                    </defs>
+                    <g id="${svgId}-edges"></g>
+                    <g id="${svgId}-nodes"></g>
+                `;
+                edgesGroup = svg.querySelector(`#${svgId}-edges`);
+                nodesGroup = svg.querySelector(`#${svgId}-nodes`);
+            }
+
+            edgesGroup.innerHTML = '';
+            nodesGroup.innerHTML = '';
+
+            // Group transitions by from-to pair
+            const edgeBundles = {};
+            transitionsArr.forEach(t => {
+                const key = `${t.from}->${t.to}`;
+                if (!edgeBundles[key]) edgeBundles[key] = { from: t.from, to: t.to, symbols: [] };
+                if (!edgeBundles[key].symbols.includes(t.symbol)) edgeBundles[key].symbols.push(t.symbol);
+            });
+
+            // Render Edges
+            Object.keys(edgeBundles).forEach(key => {
+                const bundle = edgeBundles[key];
+                const src = statesArr.find(s => s.id === bundle.from);
+                const tgt = statesArr.find(s => s.id === bundle.to);
+                if (!src || !tgt) return;
+
+                const symbolsText = bundle.symbols.join(', ');
+                const isSelected = selectedEdgeKey === key && isInteractive;
+
+                if (bundle.from === bundle.to) {
+                    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                    const d = `M ${src.x - 10} ${src.y - 18} C ${src.x - 38} ${src.y - 65}, ${src.x + 38} ${src.y - 65}, ${src.x + 10} ${src.y - 18}`;
+                    path.setAttribute('d', d);
+                    path.setAttribute('fill', 'none');
+                    path.setAttribute('stroke', isSelected ? '#f43f5e' : '#334155');
+                    path.setAttribute('stroke-width', isSelected ? '3' : '2');
+                    path.setAttribute('marker-end', `url(#arrow-${svgId}${isSelected ? '-selected' : ''})`);
+
+                    if (isInteractive) {
+                        path.setAttribute('class', 'cursor-pointer hover:stroke-rose-400');
+                        path.addEventListener('click', (e) => {
+                            e.stopPropagation();
+                            selectedEdgeKey = key;
+                            selectedNodeId = null;
+                            renderInspector();
+                            renderDFA();
+                        });
+                    }
+                    edgesGroup.appendChild(path);
+
+                    const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                    text.setAttribute('x', src.x);
+                    text.setAttribute('y', src.y - 52);
+                    text.setAttribute('fill', '#2dd4bf');
+                    text.setAttribute('font-size', '11');
+                    text.setAttribute('font-weight', '600');
+                    text.setAttribute('font-family', 'Fira Code, monospace');
+                    text.setAttribute('text-anchor', 'middle');
+                    text.textContent = symbolsText;
+                    edgesGroup.appendChild(text);
+                } else {
+                    const revKey = `${bundle.to}->${bundle.from}`;
+                    const hasReverse = !!edgeBundles[revKey];
+
+                    let d, textX, textY;
+
+                    if (hasReverse) {
+                        const dx = tgt.x - src.x;
+                        const dy = tgt.y - src.y;
+                        const cx = (src.x + tgt.x) / 2 - dy * 0.22;
+                        const cy = (src.y + tgt.y) / 2 + dx * 0.22;
+                        d = `M ${src.x} ${src.y} Q ${cx} ${cy} ${tgt.x} ${tgt.y}`;
+                        textX = cx; textY = cy;
+                    } else {
+                        d = `M ${src.x} ${src.y} L ${tgt.x} ${tgt.y}`;
+                        textX = (src.x + tgt.x) / 2;
+                        textY = (src.y + tgt.y) / 2 - 8;
+                    }
+
+                    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                    path.setAttribute('d', d);
+                    path.setAttribute('fill', 'none');
+                    path.setAttribute('stroke', isSelected ? '#f43f5e' : '#334155');
+                    path.setAttribute('stroke-width', isSelected ? '3' : '2');
+                    path.setAttribute('marker-end', `url(#arrow-${svgId}${isSelected ? '-selected' : ''})`);
+
+                    if (isInteractive) {
+                        path.setAttribute('class', 'cursor-pointer hover:stroke-rose-400');
+                        path.addEventListener('click', (e) => {
+                            e.stopPropagation();
+                            selectedEdgeKey = key;
+                            selectedNodeId = null;
+                            renderInspector();
+                            renderDFA();
+                        });
+                    }
+                    edgesGroup.appendChild(path);
+
+                    const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                    text.setAttribute('x', textX);
+                    text.setAttribute('y', textY);
+                    text.setAttribute('fill', '#2dd4bf');
+                    text.setAttribute('font-size', '11');
+                    text.setAttribute('font-weight', '600');
+                    text.setAttribute('font-family', 'Fira Code, monospace');
+                    text.setAttribute('text-anchor', 'middle');
+                    text.textContent = symbolsText;
+                    edgesGroup.appendChild(text);
+                }
+            });
+
+            // Render Nodes
+            statesArr.forEach(s => {
+                const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+                g.setAttribute('class', isInteractive ? 'cursor-pointer dfa-node' : 'dfa-node');
+                const isActive = activeStateId === s.id;
+                const isUnreachable = unreachableIds.includes(s.id);
+
+                if (s.isStart) {
+                    const startArrow = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                    startArrow.setAttribute('d', `M ${s.x - 45} ${s.y} L ${s.x - 22} ${s.y}`);
+                    startArrow.setAttribute('stroke', '#fbbf24');
+                    startArrow.setAttribute('stroke-width', '2.5');
+                    startArrow.setAttribute('marker-end', `url(#arrow-${svgId})`);
+                    g.appendChild(startArrow);
+                }
+
+                if (s.isFinal) {
+                    const outerCircle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                    outerCircle.setAttribute('cx', s.x);
+                    outerCircle.setAttribute('cy', s.y);
+                    outerCircle.setAttribute('r', '24');
+                    outerCircle.setAttribute('fill', 'none');
+                    outerCircle.setAttribute('stroke', isUnreachable ? '#ef4444' : '#2dd4bf');
+                    outerCircle.setAttribute('stroke-width', '2');
+                    g.appendChild(outerCircle);
+                }
+
+                const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                circle.setAttribute('cx', s.x);
+                circle.setAttribute('cy', s.y);
+                circle.setAttribute('r', '20');
+                const isSelected = selectedNodeId === s.id && isInteractive;
+
+                let fillCol = '#0f172a';
+                let strokeCol = s.isStart ? '#fbbf24' : '#2dd4bf';
+
+                if (isUnreachable) {
+                    fillCol = '#450a0a';
+                    strokeCol = '#ef4444';
+                } else if (isActive) {
+                    fillCol = '#0d9488';
+                    strokeCol = '#f43f5e';
+                } else if (isSelected) {
+                    fillCol = '#1e293b';
+                    strokeCol = '#f43f5e';
+                }
+
+                circle.setAttribute('fill', fillCol);
+                circle.setAttribute('stroke', strokeCol);
+                circle.setAttribute('stroke-width', isSelected || isActive ? '3' : '2');
+                if (isActive) circle.setAttribute('class', 'active-state-node');
+                g.appendChild(circle);
+
+                const label = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                label.setAttribute('x', s.x);
+                label.setAttribute('y', s.y + 4);
+                label.setAttribute('fill', isUnreachable ? '#fca5a5' : '#f8fafc');
+                label.setAttribute('font-size', '12');
+                label.setAttribute('font-weight', 'bold');
+                label.setAttribute('font-family', 'Fira Code, monospace');
+                label.setAttribute('text-anchor', 'middle');
+                label.textContent = s.name || s.id;
+                g.appendChild(label);
+
+                if (isInteractive) {
+                    g.addEventListener('mousedown', (e) => {
+                        e.stopPropagation();
+                        if (currentTool === 'select') {
+                            selectedNodeId = s.id;
+                            selectedEdgeKey = null;
+                            isDraggingNode = true;
+                            const svgRect = document.getElementById('dfa-svg').getBoundingClientRect();
+                            dragOffset = { x: e.clientX - svgRect.left - s.x, y: e.clientY - svgRect.top - s.y };
+                            renderInspector();
+                            renderDFA();
+                        } else if (currentTool === 'add-edge') {
+                            if (!edgeSourceNodeId) {
+                                edgeSourceNodeId = s.id;
+                                selectedNodeId = s.id;
+                                renderDFA();
+                            } else {
+                                promptAddTransition(edgeSourceNodeId, s.id);
+                                edgeSourceNodeId = null;
+                            }
+                        }
+                    });
+                }
+
+                nodesGroup.appendChild(g);
+            });
+        }
+
+        function renderInspector() {
+            const container = document.getElementById('inspector-body');
+            
+            if (selectedEdgeKey) {
+                const [from, to] = selectedEdgeKey.split('->');
+                const transitions = dfa.transitions.filter(t => t.from === from && t.to === to);
+                container.innerHTML = `
+                    <div class="space-y-3">
+                        <div class="font-mono text-teal-300 font-bold">Edge: ${from} &rarr; ${to}</div>
+                        <div class="space-y-1">
+                            <span class="text-slate-400">Symbols:</span>
+                            <div class="flex flex-wrap gap-1">
+                                ${transitions.map(t => `<span class="px-2 py-0.5 rounded bg-slate-800 text-teal-300 font-mono text-xs border border-slate-700">${t.symbol}</span>`).join('')}
+                            </div>
+                        </div>
+                        <button onclick="deleteSelectedEdge('${selectedEdgeKey}')" class="w-full py-1.5 bg-red-950/60 hover:bg-red-900 border border-red-800 text-red-300 rounded font-semibold transition-all">
+                            Remove Edge
+                        </button>
+                    </div>
+                `;
+                return;
+            }
+
+            const state = dfa.states.find(s => s.id === selectedNodeId);
+            if (!state) {
+                container.innerHTML = '<p class="italic text-slate-500">Click a state or edge on the canvas to inspect properties.</p>';
+                return;
+            }
+
+            container.innerHTML = `
+                <div class="space-y-3">
+                    <div>
+                        <label class="text-slate-400 block mb-1">State Name:</label>
+                        <input type="text" value="${state.name}" onchange="updateStateName('${state.id}', this.value)" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-slate-200 font-mono text-xs focus:outline-none focus:border-teal-500">
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span>Start State:</span>
+                        <input type="checkbox" ${state.isStart ? 'checked' : ''} onchange="toggleStartState('${state.id}')" class="rounded accent-teal-500 w-4 h-4 cursor-pointer">
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span>Final (Accepting):</span>
+                        <input type="checkbox" ${state.isFinal ? 'checked' : ''} onchange="toggleFinalState('${state.id}')" class="rounded accent-teal-500 w-4 h-4 cursor-pointer">
+                    </div>
+                    <button onclick="deleteState('${state.id}')" class="w-full py-1.5 bg-red-950/60 hover:bg-red-900 border border-red-800 text-red-300 rounded font-semibold transition-all">
+                        Delete State
+                    </button>
+                </div>
+            `;
+        }
+
+        function updateStateName(id, val) {
+            const s = dfa.states.find(st => st.id === id);
+            if (s && val.trim()) { s.name = val.trim(); renderDFA(); updateMatrixTable(); validateDFA(); computeMinimization(); }
+        }
+        function toggleStartState(id) {
+            dfa.states.forEach(s => s.isStart = (s.id === id));
+            renderDFA();
+            updateMatrixTable();
+            validateDFA();
+            computeMinimization();
+        }
+        function toggleFinalState(id) {
+            const s = dfa.states.find(st => st.id === id);
+            if (s) { s.isFinal = !s.isFinal; renderDFA(); updateMatrixTable(); validateDFA(); computeMinimization(); }
+        }
+        function deleteState(id) {
+            dfa.states = dfa.states.filter(s => s.id !== id);
+            dfa.transitions = dfa.transitions.filter(t => t.from !== id && t.to !== id);
+            selectedNodeId = null;
+            renderInspector();
+            renderDFA();
+            updateMatrixTable();
+            validateDFA();
+            computeMinimization();
+        }
+        function deleteSelectedEdge(key) {
+            const [from, to] = key.split('->');
+            dfa.transitions = dfa.transitions.filter(t => !(t.from === from && t.to === to));
+            selectedEdgeKey = null;
+            renderInspector();
+            renderDFA();
+            updateMatrixTable();
+            validateDFA();
+            computeMinimization();
+        }
+
+        // ================= MATRIX FORM EDITOR =================
+        function updateMatrixTable() {
+            const headTr = document.getElementById('matrix-head-tr');
+            const bodyTr = document.getElementById('matrix-body-tr');
+            if (!headTr || !bodyTr) return;
+
+            headTr.innerHTML = '<th class="p-2 border-b border-slate-800">State</th>' + 
+                dfa.alphabet.map(sym => '<th class="p-2 border-b border-slate-800 text-center">' + sym + '</th>').join('');
+
+            bodyTr.innerHTML = dfa.states.map(s => {
+                const symbolTds = dfa.alphabet.map(sym => {
+                    const trans = dfa.transitions.find(t => t.from === s.id && t.symbol === sym);
+                    const targetVal = trans ? trans.to : '';
+                    return `
+                        <td class="p-1 border-b border-slate-800/60 text-center">
+                            <input type="text" value="${targetVal}" 
+                                onchange="updateMatrixTransition('${s.id}', '${sym}', this.value)" 
+                                class="w-16 bg-slate-900 border border-slate-800 rounded px-1 py-0.5 text-center text-xs text-teal-300 focus:border-teal-500">
+                        </td>
+                    `;
+                }).join('');
+
+                return `
+                    <tr>
+                        <td class="p-2 border-b border-slate-800 font-bold text-slate-300 whitespace-nowrap">
+                            ${s.isStart ? '→ ' : ''}${s.isFinal ? '*' : ''}${s.name}
+                        </td>
+                        ${symbolTds}
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function updateMatrixTransition(fromId, symbol, targetId) {
+            dfa.transitions = dfa.transitions.filter(t => !(t.from === fromId && t.symbol === symbol));
+            const cleanTarget = targetId.trim();
+            if (cleanTarget && dfa.states.some(s => s.id === cleanTarget)) {
+                dfa.transitions.push({ from: fromId, to: cleanTarget, symbol });
+            }
+            renderDFA();
+            computeMinimization();
+        }
+
+        // ================= DFA MINIMIZATION ALGORITHM ENGINE =================
+        function getReachableStates() {
+            const startState = dfa.states.find(s => s.isStart);
+            if (!startState) return [];
+
+            const visited = new Set([startState.id]);
+            const queue = [startState.id];
+
+            while (queue.length > 0) {
+                const curr = queue.shift();
+                dfa.transitions
+                    .filter(t => t.from === curr)
+                    .forEach(t => {
+                        if (!visited.has(t.to)) {
+                            visited.add(t.to);
+                            queue.push(t.to);
+                        }
+                    });
+            }
+            return Array.from(visited);
+        }
+
+        function computeMinimization() {
+            minimizationSteps = [];
+            
+            const startState = dfa.states.find(s => s.isStart);
+            if (!startState) {
+                renderMinimizationView();
+                return;
+            }
+
+            // Step 1: Reachable States Identification
+            const reachableIds = getReachableStates();
+            const unreachableIds = dfa.states.map(s => s.id).filter(id => !reachableIds.includes(id));
+
+            const reachableStates = dfa.states.filter(s => reachableIds.includes(s.id));
+            const reachableTransitions = dfa.transitions.filter(t => reachableIds.includes(t.from) && reachableIds.includes(t.to));
+
+            // Setup Myhill-Nerode Table Filling matrix structure
+            const stateList = reachableStates.map(s => s.id);
+            const distinctionTable = {};
+            for (let i = 0; i < stateList.length; i++) {
+                for (let j = 0; j < i; j++) {
+                    const key = `${stateList[i]}-${stateList[j]}`;
+                    const revKey = `${stateList[j]}-${stateList[i]}`;
+                    const s1 = reachableStates.find(s => s.id === stateList[i]);
+                    const s2 = reachableStates.find(s => s.id === stateList[j]);
+                    const isDiffAccepting = (s1.isFinal !== s2.isFinal);
+                    distinctionTable[key] = isDiffAccepting ? 'X' : '';
+                    distinctionTable[revKey] = distinctionTable[key];
+                }
+            }
+
+            // Hopcroft Partition Refinement Initial Setup
+            const acceptingGroup = reachableStates.filter(s => s.isFinal).map(s => s.id);
+            const nonAcceptingGroup = reachableStates.filter(s => !s.isFinal).map(s => s.id);
+
+            let currentPartitions = [];
+            if (nonAcceptingGroup.length > 0) currentPartitions.push(nonAcceptingGroup);
+            if (acceptingGroup.length > 0) currentPartitions.push(acceptingGroup);
+
+            minimizationSteps.push({
+                description: `Step 1: Removed ${unreachableIds.length} unreachable state(s) [${unreachableIds.join(', ') || 'None'}]. Created initial 0-equivalence partition P0 = { Accepting, Non-Accepting }.`,
+                unreachableIds: unreachableIds,
+                partitions: JSON.parse(JSON.stringify(currentPartitions)),
+                distinctionTable: JSON.parse(JSON.stringify(distinctionTable)),
+                reachableStates: reachableStates,
+                reachableTransitions: reachableTransitions
+            });
+
+            // Iterate Hopcroft Partition Splitting & Table-Filling
+            let stepNum = 2;
+            let changed = true;
+
+            while (changed) {
+                changed = false;
+                let newPartitions = [];
+
+                // Table Filling pass
+                for (let i = 0; i < stateList.length; i++) {
+                    for (let j = 0; j < i; j++) {
+                        const p = stateList[i];
+                        const q = stateList[j];
+                        const key = `${p}-${q}`;
+
+                        if (distinctionTable[key] === '') {
+                            for (let sym of dfa.alphabet) {
+                                const t1 = reachableTransitions.find(t => t.from === p && t.symbol === sym)?.to;
+                                const t2 = reachableTransitions.find(t => t.from === q && t.symbol === sym)?.to;
+                                if (t1 && t2 && t1 !== t2) {
+                                    if (distinctionTable[`${t1}-${t2}`] === 'X') {
+                                        distinctionTable[key] = 'X';
+                                        distinctionTable[`${q}-${p}`] = 'X';
+                                        changed = true;
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Partition Refinement pass
+                for (let group of currentPartitions) {
+                    if (group.length <= 1) {
+                        newPartitions.push(group);
+                        continue;
+                    }
+
+                    let subGroups = [];
+                    for (let stateId of group) {
+                        let placed = false;
+                        for (let sub of subGroups) {
+                            const rep = sub[0];
+                            let isEquiv = true;
+                            for (let sym of dfa.alphabet) {
+                                const target1 = reachableTransitions.find(t => t.from === stateId && t.symbol === sym)?.to;
+                                const target2 = reachableTransitions.find(t => t.from === rep && t.symbol === sym)?.to;
+
+                                const p1 = currentPartitions.findIndex(p => p.includes(target1));
+                                const p2 = currentPartitions.findIndex(p => p.includes(target2));
+
+                                if (p1 !== p2) {
+                                    isEquiv = false;
+                                    break;
+                                }
+                            }
+                            if (isEquiv) {
+                                sub.push(stateId);
+                                placed = true;
+                                break;
+                            }
+                        }
+                        if (!placed) {
+                            subGroups.push([stateId]);
+                        }
+                    }
+
+                    if (subGroups.length > 1) changed = true;
+                    newPartitions.push(...subGroups);
+                }
+
+                currentPartitions = newPartitions;
+
+                minimizationSteps.push({
+                    description: `Step ${stepNum++}: Refined state partitions P${stepNum - 2}. Updated distinction matrix pair markers.`,
+                    unreachableIds: unreachableIds,
+                    partitions: JSON.parse(JSON.stringify(currentPartitions)),
+                    distinctionTable: JSON.parse(JSON.stringify(distinctionTable)),
+                    reachableStates: reachableStates,
+                    reachableTransitions: reachableTransitions
+                });
+            }
+
+            // Build Minimal DFA from final partitions
+            buildMinimalDFA(currentPartitions, reachableStates, reachableTransitions);
+            renderMinimizationView();
+        }
+
+        function buildMinimalDFA(finalPartitions, reachableStates, reachableTransitions) {
+            minDfa = { states: [], transitions: [], alphabet: [...dfa.alphabet] };
+
+            finalPartitions.forEach((group, idx) => {
+                const isStartGroup = group.some(id => reachableStates.find(s => s.id === id)?.isStart);
+                const isFinalGroup = group.some(id => reachableStates.find(s => s.id === id)?.isFinal);
+
+                minDfa.states.push({
+                    id: 'M' + idx,
+                    name: 'M' + idx + ' {' + group.join(',') + '}',
+                    mergedGroup: group,
+                    isStart: isStartGroup,
+                    isFinal: isFinalGroup
+                });
+            });
+
+            // Layout minimal states
+            layoutMinimalDFAStates();
+
+            // Construct transitions for merged state groups
+            minDfa.states.forEach(mState => {
+                const repNfaId = mState.mergedGroup[0];
+                dfa.alphabet.forEach(sym => {
+                    const origTarget = reachableTransitions.find(t => t.from === repNfaId && t.symbol === sym)?.to;
+                    if (origTarget) {
+                        const targetMState = minDfa.states.find(ms => ms.mergedGroup.includes(origTarget));
+                        if (targetMState) {
+                            minDfa.transitions.push({
+                                from: mState.id,
+                                to: targetMState.id,
+                                symbol: sym
+                            });
+                        }
+                    }
+                });
+            });
+        }
+
+        function layoutMinimalDFAStates() {
+            const count = minDfa.states.length;
+            if (count === 0) return;
+
+            const width = 450, height = 340;
+            const cx = width / 2, cy = height / 2;
+
+            if (count === 1) {
+                minDfa.states[0].x = cx;
+                minDfa.states[0].y = cy;
+                return;
+            }
+
+            const radius = Math.min(width, height) * 0.35;
+            minDfa.states.forEach((s, idx) => {
+                const angle = (idx / count) * 2 * Math.PI - Math.PI / 2;
+                s.x = Math.round(cx + radius * Math.cos(angle));
+                s.y = Math.round(cy + radius * Math.sin(angle));
+            });
+        }
+
+        function redistributeMinimalLayout() {
+            layoutMinimalDFAStates();
+            renderMinimizationView();
+        }
+
+        function renderMinimizationView() {
+            const step = minimizationSteps[currentMinimizationStepIdx];
+            if (!step) return;
+
+            document.getElementById('step-description').innerHTML = step.description;
+            document.getElementById('unreachable-status-info').innerText = step.unreachableIds.length > 0 ? 
+                `Unreachable: [${step.unreachableIds.join(', ')}]` : `All States Reachable`;
+
+            renderStaticDFA('minimization-orig-svg', dfa.states, dfa.transitions, null, false, step.unreachableIds);
+            renderStaticDFA('minimization-min-svg', minDfa.states, minDfa.transitions, null, false);
+
+            renderPartitionHistory(step.partitions);
+            renderTableFillingMatrix(step.distinctionTable, step.reachableStates);
+            renderMinDFATable();
+
+            const prevBtn = document.getElementById('btn-prev-step');
+            const nextBtn = document.getElementById('btn-next-step');
+            if (prevBtn) prevBtn.disabled = currentMinimizationStepIdx === 0;
+            if (nextBtn) nextBtn.disabled = currentMinimizationStepIdx >= minimizationSteps.length - 1;
+        }
+
+        function renderPartitionHistory(partitions) {
+            const container = document.getElementById('partition-history-container');
+            if (!container) return;
+
+            container.innerHTML = partitions.map((group, idx) => `
+                <div class="flex items-center justify-between p-2 bg-slate-900/80 rounded-lg border border-slate-800">
+                    <span class="text-teal-400 font-bold">Group M${idx}:</span>
+                    <span class="text-slate-200">{ ${group.join(', ')} }</span>
+                </div>
+            `).join('');
+        }
+
+        function renderTableFillingMatrix(tableMap, reachableStates) {
+            const table = document.getElementById('table-filling-matrix');
+            if (!table) return;
+
+            const states = reachableStates.map(s => s.id);
+            if (states.length <= 1) {
+                table.innerHTML = `<tr><td class="p-2 text-slate-500">Not enough states for equivalence grid.</td></tr>`;
+                return;
+            }
+
+            let html = `<thead><tr><th class="p-1 border border-slate-800 text-slate-500"></th>`;
+            for (let i = 0; i < states.length - 1; i++) {
+                html += `<th class="p-1 border border-slate-800 text-teal-400 font-bold">${states[i]}</th>`;
+            }
+            html += `</tr></thead><tbody>`;
+
+            for (let i = 1; i < states.length; i++) {
+                const s1 = states[i];
+                html += `<tr><td class="p-1 border border-slate-800 text-teal-400 font-bold">${s1}</td>`;
+                for (let j = 0; j < states.length - 1; j++) {
+                    const s2 = states[j];
+                    if (j < i) {
+                        const val = tableMap[`${s1}-${s2}`] || '';
+                        const isMarked = val === 'X';
+                        html += `<td class="p-2 border border-slate-800 text-center font-bold ${isMarked ? 'text-rose-400 bg-rose-950/30' : 'text-emerald-400 bg-emerald-950/20'}">${isMarked ? 'X' : '='}</td>`;
+                    } else {
+                        html += `<td class="p-1 border border-slate-800 bg-slate-950/40"></td>`;
+                    }
+                }
+                html += `</tr>`;
+            }
+            html += `</tbody>`;
+            table.innerHTML = html;
+        }
+
+        function renderMinDFATable() {
+            const headTr = document.getElementById('min-dfa-table-head');
+            const body = document.getElementById('min-dfa-table-body');
+            if (!headTr || !body) return;
+
+            headTr.innerHTML = `
+                <th class="p-3">Minimal State</th>
+                <th class="p-3">Original Merged Subset</th>
+                ${dfa.alphabet.map(sym => `<th class="p-3 text-center">Symbol '${sym}'</th>`).join('')}
+            `;
+
+            body.innerHTML = minDfa.states.map(s => {
+                const symbolCells = dfa.alphabet.map(sym => {
+                    const trans = minDfa.transitions.find(t => t.from === s.id && t.symbol === sym);
+                    return `<td class="p-3 text-center text-teal-300 font-bold">${trans ? trans.to : '-'}</td>`;
+                }).join('');
+
+                return `
+                    <tr class="hover:bg-slate-800/50">
+                        <td class="p-3 font-bold ${s.isFinal ? 'text-teal-400' : 'text-slate-200'}">
+                            ${s.isStart ? '→ ' : ''}${s.isFinal ? '• ' : ''}${s.id}
+                        </td>
+                        <td class="p-3 text-slate-400">{ ${s.mergedGroup.join(', ')} }</td>
+                        ${symbolCells}
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function prevMinimizationStep() {
+            if (currentMinimizationStepIdx > 0) {
+                currentMinimizationStepIdx--;
+                renderMinimizationView();
+            }
+        }
+
+        function nextMinimizationStep() {
+            if (currentMinimizationStepIdx < minimizationSteps.length - 1) {
+                currentMinimizationStepIdx++;
+                renderMinimizationView();
+            }
+        }
+
+        function resetMinimization() {
+            currentMinimizationStepIdx = 0;
+            if (minimizationPlayInterval) togglePlayMinimization();
+            renderMinimizationView();
+        }
+
+        function togglePlayMinimization() {
+            const textEl = document.getElementById('play-text');
+            const iconEl = document.getElementById('play-icon');
+
+            if (minimizationPlayInterval) {
+                clearInterval(minimizationPlayInterval);
+                minimizationPlayInterval = null;
+                textEl.innerText = "Auto Play";
+                iconEl.setAttribute('data-lucide', 'play');
+            } else {
+                textEl.innerText = "Pause";
+                iconEl.setAttribute('data-lucide', 'pause');
+                minimizationPlayInterval = setInterval(() => {
+                    if (currentMinimizationStepIdx < minimizationSteps.length - 1) {
+                        nextMinimizationStep();
+                    } else {
+                        togglePlayMinimization();
+                    }
+                }, 1200);
+            }
+            lucide.createIcons();
+        }
+
+        function downloadMinimalSVG() {
+            const svgEl = document.getElementById('minimization-min-svg');
+            const serializer = new XMLSerializer();
+            const svgString = serializer.serializeToString(svgEl);
+            const blob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `minimal-dfa-graph.svg`;
+            a.click();
+        }
+
+        // ================= DUAL EQUIVALENCE STRING SIMULATION =================
+        function initializeTestRun() {
+            testString = document.getElementById('test-string-input').value.trim();
+            testStepIdx = 0;
+            testSteps = [];
+
+            if (testPlayInterval) toggleTestPlay();
+
+            const origStart = dfa.states.find(s => s.isStart);
+            const minStart = minDfa.states.find(s => s.isStart);
+
+            let currOrigState = origStart ? origStart.id : null;
+            let currMinState = minStart ? minStart.id : null;
+
+            testSteps.push({
+                charIdx: -1,
+                symbol: '',
+                origStateId: currOrigState,
+                minStateId: currMinState
+            });
+
+            for (let i = 0; i < testString.length; i++) {
+                const sym = testString[i];
+
+                if (currOrigState) {
+                    const trans = dfa.transitions.find(t => t.from === currOrigState && t.symbol === sym);
+                    currOrigState = trans ? trans.to : null;
+                }
+
+                if (currMinState) {
+                    const trans = minDfa.transitions.find(t => t.from === currMinState && t.symbol === sym);
+                    currMinState = trans ? trans.to : null;
+                }
+
+                testSteps.push({
+                    charIdx: i,
+                    symbol: sym,
+                    origStateId: currOrigState,
+                    minStateId: currMinState
+                });
+            }
+
+            renderTestStep();
+        }
+
+        function renderTestStep() {
+            const step = testSteps[testStepIdx];
+            if (!step) return;
+
+            const pointerDisplay = document.getElementById('string-pointer-display');
+            if (testString.length === 0) {
+                pointerDisplay.innerHTML = `<span class="text-slate-500 font-mono text-xs">&epsilon; (Empty String)</span>`;
+            } else {
+                pointerDisplay.innerHTML = testString.split('').map((char, idx) => {
+                    const isCurrent = idx === step.charIdx;
+                    const isProcessed = idx < step.charIdx;
+                    return `
+                        <div class="flex flex-col items-center">
+                            <span class="w-8 h-10 rounded-lg flex items-center justify-center font-mono font-bold text-base transition-all ${
+                                isCurrent ? 'bg-teal-500 text-slate-950 scale-110 shadow-lg shadow-teal-500/40' : 
+                                (isProcessed ? 'bg-slate-800 text-slate-400' : 'bg-slate-900 text-slate-200')
+                            }">${char}</span>
+                            ${isCurrent ? '<i data-lucide="chevron-up" class="w-4 h-4 text-teal-400 mt-1"></i>' : ''}
+                        </div>
+                    `;
+                }).join('');
+            }
+            lucide.createIcons();
+
+            document.getElementById('orig-current-state-text').innerText = step.origStateId || 'TRAP / NULL';
+            renderStaticDFA('testing-orig-svg', dfa.states, dfa.transitions, step.origStateId);
+
+            document.getElementById('min-current-state-text').innerText = step.minStateId || 'TRAP / NULL';
+            renderStaticDFA('testing-min-svg', minDfa.states, minDfa.transitions, step.minStateId);
+
+            const isLastStep = (testStepIdx === testSteps.length - 1);
+            const origBadge = document.getElementById('orig-test-badge');
+            const minBadge = document.getElementById('min-test-badge');
+
+            if (isLastStep) {
+                const origObj = dfa.states.find(s => s.id === step.origStateId);
+                const origAccepted = origObj ? origObj.isFinal : false;
+                origBadge.className = `px-2.5 py-0.5 rounded-full text-xs font-bold font-mono ${origAccepted ? 'bg-emerald-950 text-emerald-400 border border-emerald-800' : 'bg-red-950 text-red-400 border border-red-800'}`;
+                origBadge.innerText = origAccepted ? 'ACCEPTED' : 'REJECTED';
+
+                const minObj = minDfa.states.find(s => s.id === step.minStateId);
+                const minAccepted = minObj ? minObj.isFinal : false;
+                minBadge.className = `px-2.5 py-0.5 rounded-full text-xs font-bold font-mono ${minAccepted ? 'bg-emerald-950 text-emerald-400 border border-emerald-800' : 'bg-red-950 text-red-400 border border-red-800'}`;
+                minBadge.innerText = minAccepted ? 'ACCEPTED' : 'REJECTED';
+            } else {
+                origBadge.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold font-mono bg-slate-800 text-slate-400';
+                origBadge.innerText = 'RUNNING';
+                minBadge.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold font-mono bg-slate-800 text-slate-400';
+                minBadge.innerText = 'RUNNING';
+            }
+        }
+
+        function stepTest(delta) {
+            const nextIdx = testStepIdx + delta;
+            if (nextIdx >= 0 && nextIdx < testSteps.length) {
+                testStepIdx = nextIdx;
+                renderTestStep();
+            }
+        }
+
+        function toggleTestPlay() {
+            const btnText = document.getElementById('test-play-text');
+            const icon = document.getElementById('test-play-icon');
+
+            if (testPlayInterval) {
+                clearInterval(testPlayInterval);
+                testPlayInterval = null;
+                btnText.innerText = "Play Animation";
+                icon.setAttribute('data-lucide', 'play');
+            } else {
+                btnText.innerText = "Pause";
+                icon.setAttribute('data-lucide', 'pause');
+                testPlayInterval = setInterval(() => {
+                    if (testStepIdx < testSteps.length - 1) {
+                        stepTest(1);
+                    } else {
+                        toggleTestPlay();
+                    }
+                }, 1000);
+            }
+            lucide.createIcons();
+        }
+    </script>
+</body>
+</html>
